@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { tidyName, cleanLead, parseAiReply, unscored, ownerAlert, upsertRow } = require('../src/lead');
+const { greetingName, tidyName, cleanLead, parseAiReply, unscored, ownerAlert, upsertRow, sheetSafe, sheetSafeRow } = require('../src/lead');
 
 const good = { name: '  maria  GARCÍA-lópez ', email: ' Maria@Bakery.COM ', message: 'I need online ordering this month, budget about $2,000.' };
 
@@ -63,4 +63,23 @@ test('same email twice updates instead of duplicating', () => {
   rows = upsertRow(rows, { email: 'a@b.co', score: 'Hot' });
   assert.equal(rows.length, 2);
   assert.equal(rows[0].score, 'Hot');
+});
+
+test('spreadsheet formulas from the form are stored as text', () => {
+  for (const bad of ['=HYPERLINK("http://x","click")', '+1+1', '-2+3', '@SUM(A1)', '\t=1', '\r=1']) {
+    assert.equal(sheetSafe(bad), "'" + bad);
+  }
+  assert.equal(sheetSafe('Normal message'), 'Normal message');
+  assert.equal(sheetSafe(true), true);
+  assert.deepEqual(sheetSafeRow({ name: '=cmd', budget: 'about $500' }), { name: "'=cmd", budget: 'about $500' });
+});
+
+test('auto-reply greeting cannot carry links or injected text', () => {
+  assert.equal(greetingName('maría lópez'), 'maría');
+  assert.equal(greetingName('Visit http://spam.example now'), 'Visit');
+  assert.equal(greetingName('<b>WIN</b>'), 'bWINb');
+  assert.equal(greetingName('http://spam.example'), 'httpspamexample'.slice(0, 30));
+  assert.equal(greetingName('   '), 'there');
+  assert.ok(greetingName('A'.repeat(80)).length <= 30);
+  assert.equal(cleanLead(good).lead.firstName, 'Maria');
 });

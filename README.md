@@ -3,7 +3,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/n8n-workflow-EA4B71?style=flat-square" alt="n8n">
   <img src="https://img.shields.io/badge/AI-Claude%20API-F2A93B?style=flat-square" alt="Claude API">
-  <img src="https://img.shields.io/badge/tests-19%20passing-4ADE80?style=flat-square" alt="19 tests passing">
+  <img src="https://img.shields.io/badge/tests-24%20passing-4ADE80?style=flat-square" alt="24 tests passing">
   <img src="https://img.shields.io/badge/runs%20offline-npm%20run%20demo-0B1626?style=flat-square" alt="offline demo">
   <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT">
 </p>
@@ -75,6 +75,15 @@ Most automations work on the demo and break on a Tuesday. This one is designed a
 | Spam or a broken email address | Skipped: no alert, no reply, no AI cost |
 | Names like `José O'Neil-García 🌸` | Kept exactly, accents and emoji included |
 
+## 🔒 Built safely
+
+| Risk | Protection |
+|---|---|
+| Strangers posting to your webhook | The webhook requires a secret header (`X-Form-Secret`); without it n8n returns 403 |
+| Formula injection (`=HYPERLINK(...)` typed into the form) | Values starting with `= + - @` are stored as text, and the Sheets step writes RAW values |
+| Using your Gmail to send spam | The auto-reply uses only a cleaned first name, never links or text from the form |
+| API keys leaking | Keys live in n8n credentials, never in the workflow file (a test checks this) |
+
 <details>
 <summary><b>🧠 The AI prompt (click to open)</b></summary>
 
@@ -94,23 +103,23 @@ summary length before anything is saved.
 ## 🚀 Use it for real
 
 1. In n8n: **Import from file** → `workflow/lead-capture.json`
-2. Add credentials **in n8n, never in the file**: Header Auth (`x-api-key` = your Anthropic key), Google Sheets, Gmail
+2. Add credentials **in n8n, never in the file**: Header Auth on the webhook (`X-Form-Secret` = a long random secret), Header Auth for the AI step (`x-api-key` = your Anthropic key), Google Sheets, Gmail
 3. Replace `PASTE_YOUR_SHEET_URL`, `PASTE_OWNER_EMAIL`, `PASTE_BOOKING_LINK`
 4. Make a sheet tab called `Leads`
-5. Point your website form at the webhook URL n8n gives you. Done.
+5. Point your website form at the webhook URL n8n gives you, sending the `X-Form-Secret` header. Done.
 
 Prefer OpenAI? Swap the HTTP Request node for the OpenAI node and keep the prompt. The validator doesn't care who wrote the JSON.
 
 ## 🧪 How it's tested
 
 ```bash
-npm test   # rebuilds the workflow from src/, then runs 19 tests
+npm test   # rebuilds the workflow from src/, then runs 24 tests
 ```
 
 The trick: the n8n Code nodes are **generated from the same `src/lead.js` the tests cover**, so the logic running in
 n8n is exactly the logic that passed. Tests cover clean leads, accents and emoji, spam, invalid emails, five kinds of
-bad AI replies, the Unscored fallback, retries, duplicates, broken node connections, and secrets accidentally left in
-the workflow file.
+bad AI replies, the Unscored fallback, retries, duplicates, formula injection, the webhook secret, the safe reply
+greeting, broken node connections, and secrets accidentally left in the workflow file.
 
 <details>
 <summary><b>📁 What's in the box</b></summary>
@@ -122,7 +131,7 @@ src/pipeline.js              ← the whole flow as one testable function
 scripts/build-workflow.js    ← writes the n8n file from src/
 demo/                        ← 8 sample leads and the offline demo
 docs/guide.md                ← plain-English guide for the business owner
-test/                        ← 19 tests
+test/                        ← 24 tests
 ```
 </details>
 

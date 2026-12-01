@@ -6,6 +6,16 @@ const SPAM_PATTERNS = [/https?:\/\/\S+.*https?:\/\/\S+/i, /\b(viagra|casino|cryp
 const URGENCY = ['this week', 'this month', 'later', 'unknown'];
 const SCORES = ['Hot', 'Warm', 'Cold'];
 
+/**
+ * First name for the auto-reply: letters, apostrophes and hyphens only, at most 30 characters.
+ * The reply goes to whatever address was typed in the form, so it must never carry links or other text from it.
+ */
+function greetingName(name) {
+  const first = String(name || '').trim().split(/\s+/)[0] || '';
+  const clean = first.replace(/[^\p{L}'-]/gu, '').slice(0, 30);
+  return clean || 'there';
+}
+
 /** Capitalise each part of a name, keeping accents and hyphens intact. */
 function tidyName(name) {
   return String(name || '')
@@ -28,6 +38,7 @@ function cleanLead(raw) {
   if (!EMAIL_RE.test(lead.email)) return { ok: false, reason: 'invalid email' };
   if (lead.message.length < 3) return { ok: false, reason: 'empty message' };
   if (SPAM_PATTERNS.some((re) => re.test(lead.message))) return { ok: false, reason: 'spam' };
+  lead.firstName = greetingName(lead.name);
   return { ok: true, lead };
 }
 
@@ -92,4 +103,17 @@ function upsertRow(rows, row) {
   return copy;
 }
 
-module.exports = { tidyName, cleanLead, parseAiReply, unscored, ownerAlert, upsertRow };
+/**
+ * Spreadsheet formula-injection guard. Form data is untrusted: a value like =HYPERLINK(...) would run as a
+ * formula in Google Sheets. Text starting with = + - @ tab or CR gets a leading apostrophe, so it is stored as text.
+ */
+function sheetSafe(value) {
+  return typeof value === 'string' && /^[=+\-@\t\r]/.test(value) ? "'" + value : value;
+}
+
+/** Apply sheetSafe to every field of a row about to be written to a sheet. */
+function sheetSafeRow(row) {
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [k, sheetSafe(v)]));
+}
+
+module.exports = { greetingName, tidyName, cleanLead, parseAiReply, unscored, ownerAlert, upsertRow, sheetSafe, sheetSafeRow };

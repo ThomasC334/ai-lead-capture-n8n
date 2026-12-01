@@ -1,6 +1,6 @@
 // The whole lead pipeline as one function, with the AI and storage passed in.
 // n8n runs these same steps as nodes; this version lets you run and test the flow offline.
-const { cleanLead, parseAiReply, unscored, ownerAlert, upsertRow } = require('./lead');
+const { cleanLead, parseAiReply, unscored, ownerAlert, upsertRow, sheetSafeRow } = require('./lead');
 
 /**
  * Process one raw form submission.
@@ -31,7 +31,7 @@ async function processLead(raw, { ai, rows, aiTries = 2 }) {
   }
   const aiResult = result || unscored(lead);
   const isDuplicate = rows.some((r) => r.email === lead.email);
-  const row = { email: lead.email, name: lead.name, message: lead.message, ...aiResult };
+  const row = sheetSafeRow({ email: lead.email, name: lead.name, message: lead.message, ...aiResult });
   return {
     status: isDuplicate ? 'updated' : 'saved',
     rows: upsertRow(rows, row),

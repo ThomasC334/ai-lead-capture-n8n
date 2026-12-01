@@ -24,7 +24,8 @@ const nodes = [
     type: 'n8n-nodes-base.webhook',
     typeVersion: 2,
     position: [0, 300],
-    parameters: { httpMethod: 'POST', path: 'new-lead', responseMode: 'onReceived' },
+    notes: 'Protected by Header Auth: your form must send the secret header (see Setup Guide step 6).',
+    parameters: { httpMethod: 'POST', path: 'new-lead', responseMode: 'onReceived', authentication: 'headerAuth' },
   },
   {
     name: 'Clean lead',
@@ -88,7 +89,7 @@ const nodes = [
           "const text = reply.content && reply.content[0] ? reply.content[0].text : '';\n" +
           'const r = parseAiReply(text);\n' +
           'const ai = r.ok ? r.result : unscored(lead);\n' +
-          'return [{ json: { ...lead, ...ai, aiOk: r.ok, receivedAt: new Date().toISOString() } }];'
+          'return [{ json: sheetSafeRow({ ...lead, ...ai, aiOk: r.ok, receivedAt: new Date().toISOString() }) }];'
       ),
     },
   },
@@ -106,6 +107,7 @@ const nodes = [
       documentId: { __rl: true, mode: 'url', value: 'PASTE_YOUR_SHEET_URL' },
       sheetName: { __rl: true, mode: 'name', value: 'Leads' },
       columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: ['email'] },
+      options: { cellFormat: 'RAW' }, // store values as plain text, never as formulas
     },
   },
   {
@@ -127,11 +129,11 @@ const nodes = [
     typeVersion: 2.1,
     position: [1320, 280],
     parameters: {
-      sendTo: '={{ $json.email }}',
+      sendTo: "={{ $('Clean lead').first().json.email }}",
       subject: 'Thanks for getting in touch',
       emailType: 'text',
       message:
-        "={{ 'Hi ' + ($json.name ? $json.name.split(' ')[0] : 'there') + ',\\n\\nThanks for your message. You can book a time that suits you here: PASTE_BOOKING_LINK\\n\\nTalk soon.' }}",
+        "={{ 'Hi ' + $('Clean lead').first().json.firstName + ',\\n\\nThanks for your message. You can book a time that suits you here: PASTE_BOOKING_LINK\\n\\nTalk soon.' }}",
     },
   },
   {

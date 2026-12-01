@@ -42,3 +42,18 @@ test('AI and sheet steps retry before failing', () => {
   assert.equal(byName['Save to Leads sheet'].maxTries, 3);
   assert.equal(byName['Save to Leads sheet'].onError, 'continueErrorOutput');
 });
+
+test('sheet step stores values as plain text and the row is formula-safe', () => {
+  assert.equal(byName['Save to Leads sheet'].parameters.options.cellFormat, 'RAW');
+  const lead = { name: 'x', email: 'x@y.co', message: '=1+1 please call' };
+  const ctx = { $input: { first: () => ({ json: { content: [{ text: 'nope' }] } }) }, $: () => ({ first: () => ({ json: lead }) }) };
+  const out = vm.runInNewContext(`(function(){${byName['Check AI reply'].parameters.jsCode}})()`, ctx);
+  assert.equal(out[0].json.message, "'=1+1 please call");
+});
+
+test('webhook requires a secret header and the reply uses only the cleaned first name', () => {
+  assert.equal(byName['Form submitted'].parameters.authentication, 'headerAuth');
+  const reply = byName['Reply to lead'].parameters;
+  assert.match(reply.message, /firstName/);
+  assert.doesNotMatch(reply.message, /\$json\.name/);
+});

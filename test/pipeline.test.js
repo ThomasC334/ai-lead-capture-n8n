@@ -43,3 +43,9 @@ test('spam never reaches the AI', async () => {
   assert.equal(r.status, 'skipped');
   assert.equal(called, false);
 });
+
+test('a formula typed into the form reaches the sheet as plain text', async () => {
+  const evil = { name: 'ann', email: 'ann@shop.co', message: '=HYPERLINK("http://evil.example","Need help this week")' };
+  const r = await processLead(evil, { ai: async () => good, rows: [] });
+  assert.ok(r.rows[0].message.startsWith("'="));
+});

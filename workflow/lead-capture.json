@@ -1,0 +1,266 @@
+{
+  "name": "AI Lead Capture",
+  "nodes": [
+    {
+      "name": "Form submitted",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "onReceived"
+      }
+    },
+    {
+      "name": "Clean lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Lead-processing logic used by the n8n Code nodes.\n// Kept in plain functions so it can be unit tested outside n8n.\n\nconst EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/;\nconst SPAM_PATTERNS = [/https?:\\/\\/\\S+.*https?:\\/\\/\\S+/i, /\\b(viagra|casino|crypto giveaway|seo services)\\b/i];\nconst URGENCY = ['this week', 'this month', 'later', 'unknown'];\nconst SCORES = ['Hot', 'Warm', 'Cold'];\n\n/** Capitalise each part of a name, keeping accents and hyphens intact. */\nfunction tidyName(name) {\n  return String(name || '')\n    .trim()\n    .replace(/\\s+/g, ' ')\n    .toLowerCase()\n    .replace(/(^|[\\s'-])(\\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());\n}\n\n/**\n * Clean a raw form submission.\n * Returns { ok: true, lead } or { ok: false, reason } for leads that should be skipped.\n */\nfunction cleanLead(raw) {\n  const lead = {\n    name: tidyName(raw && raw.name),\n    email: String((raw && raw.email) || '').trim().toLowerCase(),\n    message: String((raw && raw.message) || '').trim(),\n  };\n  if (!EMAIL_RE.test(lead.email)) return { ok: false, reason: 'invalid email' };\n  if (lead.message.length < 3) return { ok: false, reason: 'empty message' };\n  if (SPAM_PATTERNS.some((re) => re.test(lead.message))) return { ok: false, reason: 'spam' };\n  return { ok: true, lead };\n}\n\n/**\n * Parse and validate the AI step's reply.\n * The model must return JSON with exactly the agreed fields; anything else is rejected\n * so the workflow can retry once and then fall back to \"Unscored\".\n */\nfunction parseAiReply(text) {\n  let data;\n  try {\n    const body = String(text).trim().replace(/^```(?:json)?\\s*|\\s*```$/g, '');\n    data = JSON.parse(body);\n  } catch {\n    return { ok: false, reason: 'not JSON' };\n  }\n  const required = ['summary', 'need', 'budget', 'urgency', 'score'];\n  for (const key of required) {\n    if (typeof data[key] !== 'string' || !data[key].trim()) return { ok: false, reason: `missing ${key}` };\n  }\n  if (data.summary.split(/\\s+/).length > 25) return { ok: false, reason: 'summary too long' };\n  if (!URGENCY.includes(data.urgency)) return { ok: false, reason: 'bad urgency' };\n  if (!SCORES.includes(data.score)) return { ok: false, reason: 'bad score' };\n  return { ok: true, result: data };\n}\n\n/** Result used when the AI step fails twice: the lead is still saved and the owner alerted. */\nfunction unscored(lead) {\n  return {\n    summary: lead.message.slice(0, 120),\n    need: 'unknown',\n    budget: 'not stated',\n    urgency: 'unknown',\n    score: 'Unscored',\n  };\n}\n\n/** Build the owner alert email. */\nfunction ownerAlert(lead, ai) {\n  return {\n    subject: `New lead: ${ai.score} - ${lead.name || lead.email}`,\n    body: [\n      `${ai.summary}`,\n      '',\n      `Name: ${lead.name || '(not given)'}`,\n      `Email: ${lead.email}`,\n      `Need: ${ai.need}`,\n      `Budget: ${ai.budget}`,\n      `Urgency: ${ai.urgency}`,\n      '',\n      `Message:\\n${lead.message}`,\n    ].join('\\n'),\n  };\n}\n\n/** Insert or update a lead in a list of sheet rows, matched by email. Returns the new rows. */\nfunction upsertRow(rows, row) {\n  const i = rows.findIndex((r) => r.email === row.email);\n  if (i === -1) return [...rows, row];\n  const copy = rows.slice();\n  copy[i] = { ...rows[i], ...row };\n  return copy;\n}\n\n\n// ---- node logic ----\nconst r = cleanLead($input.first().json.body || $input.first().json);\nreturn [{ json: r.ok ? { valid: true, ...r.lead } : { valid: false, reason: r.reason } }];"
+      }
+    },
+    {
+      "name": "Valid lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "name": "AI summary and score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "notes": "Uses a Header Auth credential (x-api-key). Swap for the OpenAI node if preferred.",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"claude-haiku-5-5\", max_tokens: 300, system: \"You read new sales leads for a small business. Return JSON only, no other text:\\n{ \\\"summary\\\": one sentence under 25 words, \\\"need\\\": what they want,\\n  \\\"budget\\\": stated budget or \\\"not stated\\\",\\n  \\\"urgency\\\": \\\"this week\\\" | \\\"this month\\\" | \\\"later\\\" | \\\"unknown\\\",\\n  \\\"score\\\": \\\"Hot\\\" | \\\"Warm\\\" | \\\"Cold\\\" }\\nHot = clear need plus budget or urgency. Never invent details.\", messages: [{ role: \"user\", content: $json.message }] }) }}"
+      }
+    },
+    {
+      "name": "Check AI reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// Lead-processing logic used by the n8n Code nodes.\n// Kept in plain functions so it can be unit tested outside n8n.\n\nconst EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/;\nconst SPAM_PATTERNS = [/https?:\\/\\/\\S+.*https?:\\/\\/\\S+/i, /\\b(viagra|casino|crypto giveaway|seo services)\\b/i];\nconst URGENCY = ['this week', 'this month', 'later', 'unknown'];\nconst SCORES = ['Hot', 'Warm', 'Cold'];\n\n/** Capitalise each part of a name, keeping accents and hyphens intact. */\nfunction tidyName(name) {\n  return String(name || '')\n    .trim()\n    .replace(/\\s+/g, ' ')\n    .toLowerCase()\n    .replace(/(^|[\\s'-])(\\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());\n}\n\n/**\n * Clean a raw form submission.\n * Returns { ok: true, lead } or { ok: false, reason } for leads that should be skipped.\n */\nfunction cleanLead(raw) {\n  const lead = {\n    name: tidyName(raw && raw.name),\n    email: String((raw && raw.email) || '').trim().toLowerCase(),\n    message: String((raw && raw.message) || '').trim(),\n  };\n  if (!EMAIL_RE.test(lead.email)) return { ok: false, reason: 'invalid email' };\n  if (lead.message.length < 3) return { ok: false, reason: 'empty message' };\n  if (SPAM_PATTERNS.some((re) => re.test(lead.message))) return { ok: false, reason: 'spam' };\n  return { ok: true, lead };\n}\n\n/**\n * Parse and validate the AI step's reply.\n * The model must return JSON with exactly the agreed fields; anything else is rejected\n * so the workflow can retry once and then fall back to \"Unscored\".\n */\nfunction parseAiReply(text) {\n  let data;\n  try {\n    const body = String(text).trim().replace(/^```(?:json)?\\s*|\\s*```$/g, '');\n    data = JSON.parse(body);\n  } catch {\n    return { ok: false, reason: 'not JSON' };\n  }\n  const required = ['summary', 'need', 'budget', 'urgency', 'score'];\n  for (const key of required) {\n    if (typeof data[key] !== 'string' || !data[key].trim()) return { ok: false, reason: `missing ${key}` };\n  }\n  if (data.summary.split(/\\s+/).length > 25) return { ok: false, reason: 'summary too long' };\n  if (!URGENCY.includes(data.urgency)) return { ok: false, reason: 'bad urgency' };\n  if (!SCORES.includes(data.score)) return { ok: false, reason: 'bad score' };\n  return { ok: true, result: data };\n}\n\n/** Result used when the AI step fails twice: the lead is still saved and the owner alerted. */\nfunction unscored(lead) {\n  return {\n    summary: lead.message.slice(0, 120),\n    need: 'unknown',\n    budget: 'not stated',\n    urgency: 'unknown',\n    score: 'Unscored',\n  };\n}\n\n/** Build the owner alert email. */\nfunction ownerAlert(lead, ai) {\n  return {\n    subject: `New lead: ${ai.score} - ${lead.name || lead.email}`,\n    body: [\n      `${ai.summary}`,\n      '',\n      `Name: ${lead.name || '(not given)'}`,\n      `Email: ${lead.email}`,\n      `Need: ${ai.need}`,\n      `Budget: ${ai.budget}`,\n      `Urgency: ${ai.urgency}`,\n      '',\n      `Message:\\n${lead.message}`,\n    ].join('\\n'),\n  };\n}\n\n/** Insert or update a lead in a list of sheet rows, matched by email. Returns the new rows. */\nfunction upsertRow(rows, row) {\n  const i = rows.findIndex((r) => r.email === row.email);\n  if (i === -1) return [...rows, row];\n  const copy = rows.slice();\n  copy[i] = { ...rows[i], ...row };\n  return copy;\n}\n\n\n// ---- node logic ----\nconst lead = $('Clean lead').first().json;\nconst reply = $input.first().json;\nconst text = reply.content && reply.content[0] ? reply.content[0].text : '';\nconst r = parseAiReply(text);\nconst ai = r.ok ? r.result : unscored(lead);\nreturn [{ json: { ...lead, ...ai, aiOk: r.ok, receivedAt: new Date().toISOString() } }];"
+      }
+    },
+    {
+      "name": "Save to Leads sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "PASTE_YOUR_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "email"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Alert owner",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        120
+      ],
+      "parameters": {
+        "sendTo": "PASTE_OWNER_EMAIL",
+        "subject": "={{ 'New lead: ' + $json.score + ' - ' + ($json.name || $json.email) }}",
+        "emailType": "text",
+        "message": "={{ $json.summary + '\\n\\nName: ' + $json.name + '\\nEmail: ' + $json.email + '\\nNeed: ' + $json.need + '\\nBudget: ' + $json.budget + '\\nUrgency: ' + $json.urgency + '\\n\\nMessage:\\n' + $json.message }}"
+      }
+    },
+    {
+      "name": "Reply to lead",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        280
+      ],
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "Thanks for getting in touch",
+        "emailType": "text",
+        "message": "={{ 'Hi ' + ($json.name ? $json.name.split(' ')[0] : 'there') + ',\\n\\nThanks for your message. You can book a time that suits you here: PASTE_BOOKING_LINK\\n\\nTalk soon.' }}"
+      }
+    },
+    {
+      "name": "Sheet failed: email full lead",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        440
+      ],
+      "parameters": {
+        "sendTo": "PASTE_OWNER_EMAIL",
+        "subject": "Automation needs attention: lead not saved",
+        "emailType": "text",
+        "message": "={{ 'The Leads sheet could not be reached. Full lead below so nothing is lost.\\n\\n' + JSON.stringify($('Check AI reply').first().json, null, 2) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Form submitted": {
+      "main": [
+        [
+          {
+            "node": "Clean lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean lead": {
+      "main": [
+        [
+          {
+            "node": "Valid lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid lead?": {
+      "main": [
+        [
+          {
+            "node": "AI summary and score",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "AI summary and score": {
+      "main": [
+        [
+          {
+            "node": "Check AI reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check AI reply": {
+      "main": [
+        [
+          {
+            "node": "Save to Leads sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Leads sheet": {
+      "main": [
+        [
+          {
+            "node": "Alert owner",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Reply to lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sheet failed: email full lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

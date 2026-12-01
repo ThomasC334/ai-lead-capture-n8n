@@ -1,0 +1,11 @@
+{
+  "name": "ai-lead-capture-n8n",
+  "version": "1.0.0",
+  "description": "n8n workflow: capture website leads, score them with AI, save to Google Sheets, alert the owner and reply in under a minute.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build-workflow.js",
+    "test": "node scripts/build-workflow.js && node --test"
+  }
+}

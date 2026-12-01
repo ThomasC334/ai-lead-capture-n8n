@@ -1,68 +1,141 @@
-# AI Lead Capture for n8n
+<p align="center"><img src="docs/banner.png" alt="AI Lead Capture: every lead answered in under a minute" width="100%"></p>
 
-Answer every website lead in under a minute, without touching anything.
+<p align="center">
+  <img src="https://img.shields.io/badge/n8n-workflow-EA4B71?style=flat-square" alt="n8n">
+  <img src="https://img.shields.io/badge/AI-Claude%20API-F2A93B?style=flat-square" alt="Claude API">
+  <img src="https://img.shields.io/badge/tests-19%20passing-4ADE80?style=flat-square" alt="19 tests passing">
+  <img src="https://img.shields.io/badge/runs%20offline-npm%20run%20demo-0B1626?style=flat-square" alt="offline demo">
+  <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT">
+</p>
 
-![Workflow overview](docs/workflow.png)
+> **The problem:** a lead fills in your website form at 9:41. You see it at 3pm. They booked someone else at 10.
+>
+> **The fix:** this workflow reads the lead, works out how serious they are, saves them, tells you, and replies to them,
+> all before you've finished your coffee. ☕
 
-A new form submission is cleaned, read by AI, scored **Hot / Warm / Cold**, saved to Google Sheets
-(no duplicates), sent to the owner as a short alert, and answered with a booking link.
+---
 
-## How it works
-
-| Step | What happens | Node |
-|---|---|---|
-| 1. Trigger | The website form posts to a webhook | Webhook |
-| 2. Clean | Tidy names, check the email, drop spam and empty messages | Code |
-| 3. AI | One-line summary, need, budget, urgency and score, as strict JSON | HTTP Request (Claude API) |
-| 4. Check | Reject replies in the wrong format and fall back to "Unscored" | Code |
-| 5. Save | Add the lead, or update the row if the email already exists | Google Sheets |
-| 6. Alert | Email the owner: `New lead: Hot - Maria García-López` | Gmail |
-| 7. Reply | Send the lead a friendly reply with a booking link | Gmail |
-
-## Built to fail safely
-
-| Problem | What the workflow does |
-|---|---|
-| AI service slow or down | Retries 3 times, then saves the lead as "Unscored" |
-| AI answers in the wrong format | Rejected by the validator, lead saved as "Unscored" |
-| Google Sheet unavailable | Retries 3 times, then emails the owner the full lead |
-| Same person submits twice | Updates the existing row instead of adding a duplicate |
-| Spam or empty message | Skipped, no alert, no reply |
-
-## Try it
-
-1. In n8n, choose **Import from file** and pick `workflow/lead-capture.json`.
-2. Add your credentials in n8n (never in the file):
-   - **Header Auth** for the AI step: name `x-api-key`, value your Anthropic API key
-   - **Google Sheets** and **Gmail** OAuth
-3. Replace the placeholders: `PASTE_YOUR_SHEET_URL`, `PASTE_OWNER_EMAIL`, `PASTE_BOOKING_LINK`.
-4. Create a sheet tab named `Leads` with the headers:
-   `email, name, message, summary, need, budget, urgency, score, aiOk, receivedAt`.
-5. Point your website form at the webhook URL n8n shows you.
-
-Prefer OpenAI? Swap the HTTP Request node for the OpenAI node and keep the same prompt; the validator does
-not care which model wrote the JSON.
-
-## Tested
-
-The lead logic lives in [`src/lead.js`](src/lead.js) and is unit tested. The build script inlines the same code
-into the n8n Code nodes, so what runs in n8n is what the tests check.
+## ✨ See it run (no accounts needed)
 
 ```bash
-npm test   # rebuilds workflow/lead-capture.json, then runs 14 tests
+npm run demo
 ```
 
-Covered: normal leads, accents and emoji in names, invalid email, empty and spam messages, valid and
-malformed AI replies (not JSON, bad score, missing field, summary too long), the Unscored fallback, the owner
-alert, duplicate emails, broken connections and secrets accidentally left in the file.
+<p align="center"><img src="docs/demo-terminal.png" alt="Demo run: 8 leads processed" width="90%"></p>
 
-See [docs/guide.md](docs/guide.md) for the plain-English owner guide that ships with this build.
+Eight realistic leads go in: a ready-to-buy bakery owner, a maybe, a tyre-kicker, a spammer, a typo'd email, a repeat
+visitor, and two where the AI misbehaves on purpose. Every one lands in the right place.
 
-## Need one built for your business?
+## 🧭 The journey of one lead
 
-This is a sample build by **Scout Studios**, made with Claude Code. I build automations like this for small
-businesses, set up in your own accounts with a plain-English guide. Find Scout Studios on Upwork or Fiverr.
+```mermaid
+flowchart LR
+    A([📝 Form submitted]) --> B[🧹 Clean & check]
+    B -->|spam / bad email| X([🗑️ Skipped quietly])
+    B --> C{✨ AI reads it}
+    C -->|valid JSON| D[📊 Save to Sheet]
+    C -->|wrong format| C2[🔁 Ask again once]
+    C2 -->|still wrong| U[🏷️ Mark Unscored]
+    C -->|AI down x3| U
+    U --> D
+    D -->|new email| E[🆕 Add row]
+    D -->|seen before| F[♻️ Update row]
+    E & F --> G[📣 Alert owner]
+    E & F --> H[✉️ Reply with booking link]
+    D -->|sheet down x3| S[🚨 Email owner the full lead]
+```
 
-## License
+## 📬 What you actually get
 
-MIT
+**In your inbox, seconds later:**
+
+<p align="center"><img src="docs/owner-alert.png" alt="Owner alert email: New lead: Hot" width="75%"></p>
+
+**In your Leads sheet, sorted out for you:**
+
+<p align="center"><img src="docs/leads-sheet.png" alt="Leads sheet with scores" width="95%"></p>
+
+| Score | Means | What to do |
+|---|---|---|
+| 🔥 **Hot** | Clear need plus budget or deadline | Reply personally today |
+| 🌤️ **Warm** | Real interest, details missing | Reply this week |
+| ❄️ **Cold** | Browsing or vague | The auto-reply is enough |
+| 🏷️ **Unscored** | AI was unavailable | Read it yourself; nothing was lost |
+
+## 🛡️ Built for the bad days
+
+Most automations work on the demo and break on a Tuesday. This one is designed around what goes wrong:
+
+| 💥 What breaks | 🩹 What happens |
+|---|---|
+| AI service slow or down | Retries 3×, then saves the lead as **Unscored** and still alerts you |
+| AI rambles instead of answering in JSON | Validator rejects it, asks once more, then falls back |
+| Google Sheet unreachable | Retries 3×, then emails you the **entire lead** |
+| Same person submits twice | Their row is **updated**, never duplicated |
+| Spam or a broken email address | Skipped: no alert, no reply, no AI cost |
+| Names like `José O'Neil-García 🌸` | Kept exactly, accents and emoji included |
+
+<details>
+<summary><b>🧠 The AI prompt (click to open)</b></summary>
+
+```text
+You read new sales leads for a small business. Return JSON only, no other text:
+{ "summary": one sentence under 25 words, "need": what they want,
+  "budget": stated budget or "not stated",
+  "urgency": "this week" | "this month" | "later" | "unknown",
+  "score": "Hot" | "Warm" | "Cold" }
+Hot = clear need plus budget or urgency. Never invent details.
+```
+
+The reply is never trusted blindly: [`parseAiReply`](src/lead.js) checks every field, the allowed values and the
+summary length before anything is saved.
+</details>
+
+## 🚀 Use it for real
+
+1. In n8n: **Import from file** → `workflow/lead-capture.json`
+2. Add credentials **in n8n, never in the file**: Header Auth (`x-api-key` = your Anthropic key), Google Sheets, Gmail
+3. Replace `PASTE_YOUR_SHEET_URL`, `PASTE_OWNER_EMAIL`, `PASTE_BOOKING_LINK`
+4. Make a sheet tab called `Leads`
+5. Point your website form at the webhook URL n8n gives you. Done.
+
+Prefer OpenAI? Swap the HTTP Request node for the OpenAI node and keep the prompt. The validator doesn't care who wrote the JSON.
+
+## 🧪 How it's tested
+
+```bash
+npm test   # rebuilds the workflow from src/, then runs 19 tests
+```
+
+The trick: the n8n Code nodes are **generated from the same `src/lead.js` the tests cover**, so the logic running in
+n8n is exactly the logic that passed. Tests cover clean leads, accents and emoji, spam, invalid emails, five kinds of
+bad AI replies, the Unscored fallback, retries, duplicates, broken node connections, and secrets accidentally left in
+the workflow file.
+
+<details>
+<summary><b>📁 What's in the box</b></summary>
+
+```
+workflow/lead-capture.json   ← import this into n8n (9 nodes)
+src/lead.js                  ← cleaning, validation, alerts, de-duplication
+src/pipeline.js              ← the whole flow as one testable function
+scripts/build-workflow.js    ← writes the n8n file from src/
+demo/                        ← 8 sample leads and the offline demo
+docs/guide.md                ← plain-English guide for the business owner
+test/                        ← 19 tests
+```
+</details>
+
+📖 The owner gets a [plain-English guide](docs/guide.md) too: what the scores mean, and what to do if something
+breaks.
+
+---
+
+<p align="center">
+<b>Want this for your business?</b><br>
+This is a sample build by <b>Scout Studios</b>, made with Claude Code.<br>
+I build automations like this in your own accounts, tested, with a plain-English guide.<br>
+<b>Find Scout Studios on Upwork or Fiverr.</b>
+</p>
+
+<p align="center"><sub>MIT licensed · demo data is fictional</sub></p>

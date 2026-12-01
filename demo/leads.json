@@ -1,0 +1,10 @@
+[
+  { "label": "Ready to buy", "name": "maria garcía-lópez", "email": "Maria@SunriseBakery.com", "message": "We need online ordering on our website before the holidays, this month ideally. Budget is about $2,000." },
+  { "label": "Interested", "name": "Dev Patel", "email": "dev@patelfitness.co", "message": "Thinking about automating our class booking reminders at some point. What would that involve?" },
+  { "label": "Just browsing", "name": "sam", "email": "sam.k@mail.com", "message": "just curious what you do" },
+  { "label": "Spam", "name": "Best Offers", "email": "promo@seo-blast.biz", "message": "Cheap SEO services for your site, top rankings guaranteed!" },
+  { "label": "Bad email", "name": "Lee", "email": "lee-at-gmail", "message": "Please call me back about a quote." },
+  { "label": "Same person again", "name": "Maria Garcia-Lopez", "email": "maria@sunrisebakery.com", "message": "Following up: we could start this week if you're free. Budget still around $2,000." },
+  { "label": "AI service down", "name": "Chloé Martin 🌸", "email": "chloe@atelier-fleur.fr", "message": "Can you connect our Shopify orders to a Google Sheet? Need it this week.", "simulate": "ai-down" },
+  { "label": "AI wrong format", "name": "Omar Haddad", "email": "omar@haddadlaw.com", "message": "Looking for intake form automation for a small law office, budget $1,500.", "simulate": "ai-bad-then-good" }
+]

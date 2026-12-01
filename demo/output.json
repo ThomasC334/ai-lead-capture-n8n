@@ -1,0 +1,130 @@
+{
+  "rows": [
+    {
+      "email": "maria@sunrisebakery.com",
+      "name": "Maria Garcia-Lopez",
+      "message": "Following up: we could start this week if you're free. Budget still around $2,000.",
+      "summary": "Following up: we could start this week if you're free.",
+      "need": "general enquiry",
+      "budget": "about $2,000",
+      "urgency": "this week",
+      "score": "Hot"
+    },
+    {
+      "email": "dev@patelfitness.co",
+      "name": "Dev Patel",
+      "message": "Thinking about automating our class booking reminders at some point. What would that involve?",
+      "summary": "Thinking about automating our class booking reminders at some point.",
+      "need": "booking reminders",
+      "budget": "not stated",
+      "urgency": "later",
+      "score": "Warm"
+    },
+    {
+      "email": "sam.k@mail.com",
+      "name": "Sam",
+      "message": "just curious what you do",
+      "summary": "just curious what you do",
+      "need": "general enquiry",
+      "budget": "not stated",
+      "urgency": "unknown",
+      "score": "Cold"
+    },
+    {
+      "email": "chloe@atelier-fleur.fr",
+      "name": "Chloé Martin 🌸",
+      "message": "Can you connect our Shopify orders to a Google Sheet? Need it this week.",
+      "summary": "Can you connect our Shopify orders to a Google Sheet? Need it this week.",
+      "need": "unknown",
+      "budget": "not stated",
+      "urgency": "unknown",
+      "score": "Unscored"
+    },
+    {
+      "email": "omar@haddadlaw.com",
+      "name": "Omar Haddad",
+      "message": "Looking for intake form automation for a small law office, budget $1,500.",
+      "summary": "Looking for intake form automation for a small law office, budget $1,500.",
+      "need": "intake form automation",
+      "budget": "about $1,500",
+      "urgency": "unknown",
+      "score": "Hot"
+    }
+  ],
+  "log": [
+    {
+      "label": "Ready to buy",
+      "status": "saved",
+      "score": "Hot",
+      "detail": "New lead: Hot - Maria García-López",
+      "alert": {
+        "subject": "New lead: Hot - Maria García-López",
+        "body": "We need online ordering on our website before the holidays, this month ideally.\n\nName: Maria García-López\nEmail: maria@sunrisebakery.com\nNeed: online ordering\nBudget: about $2,000\nUrgency: this month\n\nMessage:\nWe need online ordering on our website before the holidays, this month ideally. Budget is about $2,000."
+      }
+    },
+    {
+      "label": "Interested",
+      "status": "saved",
+      "score": "Warm",
+      "detail": "New lead: Warm - Dev Patel",
+      "alert": {
+        "subject": "New lead: Warm - Dev Patel",
+        "body": "Thinking about automating our class booking reminders at some point.\n\nName: Dev Patel\nEmail: dev@patelfitness.co\nNeed: booking reminders\nBudget: not stated\nUrgency: later\n\nMessage:\nThinking about automating our class booking reminders at some point. What would that involve?"
+      }
+    },
+    {
+      "label": "Just browsing",
+      "status": "saved",
+      "score": "Cold",
+      "detail": "New lead: Cold - Sam",
+      "alert": {
+        "subject": "New lead: Cold - Sam",
+        "body": "just curious what you do\n\nName: Sam\nEmail: sam.k@mail.com\nNeed: general enquiry\nBudget: not stated\nUrgency: unknown\n\nMessage:\njust curious what you do"
+      }
+    },
+    {
+      "label": "Spam",
+      "status": "skipped",
+      "score": "-",
+      "detail": "skipped: spam",
+      "alert": null
+    },
+    {
+      "label": "Bad email",
+      "status": "skipped",
+      "score": "-",
+      "detail": "skipped: invalid email",
+      "alert": null
+    },
+    {
+      "label": "Same person again",
+      "status": "updated",
+      "score": "Hot",
+      "detail": "New lead: Hot - Maria Garcia-Lopez",
+      "alert": {
+        "subject": "New lead: Hot - Maria Garcia-Lopez",
+        "body": "Following up: we could start this week if you're free.\n\nName: Maria Garcia-Lopez\nEmail: maria@sunrisebakery.com\nNeed: general enquiry\nBudget: about $2,000\nUrgency: this week\n\nMessage:\nFollowing up: we could start this week if you're free. Budget still around $2,000."
+      }
+    },
+    {
+      "label": "AI service down",
+      "status": "saved",
+      "score": "Unscored",
+      "detail": "AI fallback: AI service unavailable (503)",
+      "alert": {
+        "subject": "New lead: Unscored - Chloé Martin 🌸",
+        "body": "Can you connect our Shopify orders to a Google Sheet? Need it this week.\n\nName: Chloé Martin 🌸\nEmail: chloe@atelier-fleur.fr\nNeed: unknown\nBudget: not stated\nUrgency: unknown\n\nMessage:\nCan you connect our Shopify orders to a Google Sheet? Need it this week."
+      }
+    },
+    {
+      "label": "AI wrong format",
+      "status": "saved",
+      "score": "Hot",
+      "detail": "New lead: Hot - Omar Haddad",
+      "alert": {
+        "subject": "New lead: Hot - Omar Haddad",
+        "body": "Looking for intake form automation for a small law office, budget $1,500.\n\nName: Omar Haddad\nEmail: omar@haddadlaw.com\nNeed: intake form automation\nBudget: about $1,500\nUrgency: unknown\n\nMessage:\nLooking for intake form automation for a small law office, budget $1,500."
+      }
+    }
+  ]
+}

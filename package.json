@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build-workflow.js",
-    "test": "node scripts/build-workflow.js && node --test"
+    "test": "node scripts/build-workflow.js && node --test",
+    "demo": "node demo/run-demo.js"
   }
 }
